@@ -1,44 +1,59 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" translate="no">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
 <title>AgroGestão Corte</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f4f5f0;color:#354A32}
-header{background:#354A32;color:#C9A227;text-align:center;padding:24px}
-main{padding:18px;max-width:800px;margin:auto}
-.menu{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-button{padding:16px;border:0;border-radius:10px;background:#354A32;color:white;font-size:16px;cursor:pointer}
-.menu button{background:white;color:#354A32;border:1px solid #ddd;min-height:75px}
-input,select{width:100%;padding:12px;margin:8px 0;border:1px solid #ccc;border-radius:8px;font-size:16px}
-.registro{background:white;padding:14px;margin:10px 0;border-radius:10px;overflow-wrap:anywhere}
+header{background:#354A32;color:#e4c45d;padding:24px;text-align:center}
+header h1{margin:0;font-size:26px}
+main{max-width:900px;margin:auto;padding:16px}
+.menu,.indicadores{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card,.registro{background:white;border:1px solid #ddd;border-radius:12px;padding:16px;margin-bottom:12px;overflow-wrap:anywhere}
+.indicadores strong{display:block;font-size:25px;margin-top:8px}
+button{border:0;border-radius:8px;background:#354A32;color:white;padding:14px;font-size:15px;cursor:pointer;margin:4px}
+.menu button{background:white;color:#354A32;border:1px solid #ddd;min-height:76px;margin:0;font-weight:bold}
+input,select{width:100%;padding:13px;margin:7px 0 15px;border:1px solid #bbb;border-radius:8px;font-size:16px;background:white}
+label{display:block;font-weight:bold}
+.excluir{background:#b93636}
+.editar{background:#376a42}
 [hidden]{display:none!important}
 small{color:#666}
+footer{text-align:center;padding:20px}
 </style>
 </head>
 <body>
 <header>
 <h1>🐂 AgroGestão Corte</h1>
 <p>Sua fazenda sempre sob controle.</p>
+<small style="color:#e4c45d">Versão 2.0</small>
 </header>
 <main>
 <section id="inicio">
 <h2>Painel de gestão</h2>
-<p>Animais cadastrados: <strong id="total">0</strong></p>
+<div class="indicadores" id="indicadores"></div>
 <div class="menu" id="menu"></div>
 </section>
 <section id="modulo" hidden>
 <button onclick="voltar()">← Voltar</button>
 <h2 id="titulo"></h2>
+<div class="card" id="cadastro">
 <form id="formulario"></form>
+</div>
+<input id="pesquisa" placeholder="Pesquisar registros..." oninput="mostrar()">
 <div id="registros"></div>
 </section>
 </main>
+<footer>
+AgroGestão Corte © 2026<br>
+<small>Versão local de testes</small>
+</footer>
 <script>
 const modulos={
-"🐂 Rebanho":["Brinco","Raça","Sexo","Categoria","Data de nascimento"],
+"🐂 Rebanho":["Brinco","Raça","Sexo","Categoria","Data de nascimento","Mãe","Pai"],
 "⚖️ Pesagens":["Brinco","Peso (kg)","Data"],
 "🌱 Pastagens":["Nome","Área (ha)","Tipo de pasto"],
 "💉 Sanidade":["Brinco","Produto","Data","Próxima aplicação"],
@@ -49,119 +64,315 @@ const modulos={
 "🤝 Compra e venda":["Brinco","Tipo","Valor (R$)","Data"],
 "📊 Relatórios":[],
 "🔔 Alertas":["Descrição","Data"],
-"⚙️ Configurações":["Nome da propriedade","Proprietário"]
+"⚙️ Configurações":["Nome da propriedade","Proprietário"],
+"💾 Backup":[]
 };
-let atual="";
+
+const REBANHO="🐂 Rebanho";
+const PESAGENS="⚖️ Pesagens";
+const FINANCEIRO="💰 Financeiro";
 const el=id=>document.getElementById(id);
+let atual="";
+let editando=-1;
+
 function ler(nome){
 return JSON.parse(localStorage.getItem("agro:"+nome)||"[]");
 }
-function atualizar(){
-el("total").textContent=ler("🐂 Rebanho").length;
+
+function gravar(nome,lista){
+try{
+localStorage.setItem("agro:"+nome,JSON.stringify(lista));
+return true;
+}catch(e){
+alert("Não foi possível salvar.");
+return false;
 }
+}
+
+function normal(v){
+return String(v??"").trim().toUpperCase();
+}
+
+function dinheiro(v){
+return Number(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+}
+
+function card(titulo,valor){
+const d=document.createElement("div");
+d.className="card";
+d.append(document.createTextNode(titulo));
+const s=document.createElement("strong");
+s.textContent=valor;
+d.appendChild(s);
+return d;
+}
+
+function atualizar(){
+const area=el("indicadores");
+area.replaceChildren();
+const fin=ler(FINANCEIRO);
+let receitas=0,despesas=0;
+fin.forEach(r=>{
+const v=Number(r["Valor (R$)"])||0;
+if(normal(r.Tipo)==="RECEITA")receitas+=v;
+if(normal(r.Tipo)==="DESPESA")despesas+=v;
+});
+area.append(
+card("🐂 Animais",ler(REBANHO).length),
+card("⚖️ Pesagens",ler(PESAGENS).length),
+card("💰 Receitas",dinheiro(receitas)),
+card("📉 Despesas",dinheiro(despesas)),
+card("Saldo financeiro",dinheiro(receitas-despesas)),
+card("📋 Lotes",ler("📋 Lotes").length)
+);
+}
+
 Object.keys(modulos).forEach(nome=>{
 const b=document.createElement("button");
 b.textContent=nome;
 b.onclick=()=>abrir(nome);
 el("menu").appendChild(b);
 });
+
 function abrir(nome){
 atual=nome;
+editando=-1;
 el("inicio").hidden=true;
 el("modulo").hidden=false;
 el("titulo").textContent=nome;
-const f=el("formulario");
-f.replaceChildren();
-modulos[nome].forEach(campo=>{
-const label=document.createElement("label");
-label.textContent=campo;
-const i=document.createElement("input");
-i.name=campo;
-i.required=true;
-if(campo.includes("Data")||campo==="Próxima aplicação")i.type="date";
-else if(/\(kg\)|\(ha\)|R\$/.test(campo)){
-i.type="number";i.step="any";i.min="0";
-}else i.type="text";
-label.appendChild(i);
-f.appendChild(label);
-});
-if(modulos[nome].length){
-const b=document.createElement("button");
-b.textContent="Salvar registro";
-b.type="submit";
-f.appendChild(b);
-}
+el("pesquisa").value="";
+el("pesquisa").hidden=!modulos[nome].length;
+el("cadastro").hidden=!modulos[nome].length;
+montarFormulario();
 mostrar();
 window.scrollTo(0,0);
 }
+
+function montarFormulario(reg={}){
+const f=el("formulario");
+f.replaceChildren();
+
+modulos[atual].forEach(campo=>{
+const label=document.createElement("label");
+label.textContent=campo;
+let opcoes=null;
+
+if(campo==="Sexo")opcoes=["Macho","Fêmea"];
+if(campo==="Tipo"&&atual===FINANCEIRO)opcoes=["Receita","Despesa"];
+if(campo==="Tipo"&&atual==="🤝 Compra e venda")opcoes=["Compra","Venda"];
+if(campo==="Evento")opcoes=["Monta natural","Inseminação","Diagnóstico de gestação","Nascimento","Aborto","Desmame"];
+
+const i=document.createElement(opcoes?"select":"input");
+i.name=campo;
+
+if(opcoes){
+["",...opcoes].forEach(v=>{
+const o=document.createElement("option");
+o.value=v;
+o.textContent=v||"Selecione";
+i.appendChild(o);
+});
+if(reg[campo]&&!opcoes.includes(reg[campo])){
+const o=document.createElement("option");
+o.value=reg[campo];
+o.textContent=reg[campo];
+i.appendChild(o);
+}
+}else if(campo.includes("Data")||campo==="Próxima aplicação"){
+i.type="date";
+}else if(/\(kg\)|\(ha\)|R\$/.test(campo)){
+i.type="number";
+i.step="any";
+i.min="0";
+}else{
+i.type="text";
+}
+
+i.required=!["Mãe","Pai","Próxima aplicação"].includes(campo);
+i.value=reg[campo]??"";
+label.appendChild(i);
+f.appendChild(label);
+});
+
+if(modulos[atual].length){
+const b=document.createElement("button");
+b.type="submit";
+b.textContent=editando>=0?"Salvar alterações":"Salvar registro";
+f.appendChild(b);
+if(editando>=0){
+const c=document.createElement("button");
+c.type="button";
+c.textContent="Cancelar";
+c.onclick=()=>{
+editando=-1;
+montarFormulario();
+};
+f.appendChild(c);
+}
+}
+}
+
 el("formulario").onsubmit=e=>{
 e.preventDefault();
 const dados=Object.fromEntries(new FormData(e.target));
-const lista=ler(atual)
-  if(atual.endsWith("Rebanho") && lista.some(r => String(r["Brinco"] ?? "").trim() === String(dados["Brinco"] ?? "").trim())){
-alert("Brinco já cadastrado.");return;
+Object.keys(dados).forEach(k=>dados[k]=dados[k].trim());
+const lista=ler(atual);
+
+if(atual===REBANHO){
+if(!dados.Brinco){
+alert("Informe o brinco.");
+return;
 }
-lista.push(dados);
-try{
-localStorage.setItem("agro:"+atual,JSON.stringify(lista));
-}catch(err){
-alert("Não foi possível salvar.");return;
+if(lista.some((r,i)=>i!==editando&&normal(r.Brinco)===normal(dados.Brinco))){
+alert("Brinco já cadastrado.");
+return;
 }
-e.target.reset();
+if(editando>=0&&normal(lista[editando].Brinco)!==normal(dados.Brinco)){
+alert("Nesta versão, não é permitido alterar o número do brinco.");
+return;
+}
+}
+
+if(atual!==REBANHO&&dados.Brinco){
+if(!ler(REBANHO).some(r=>normal(r.Brinco)===normal(dados.Brinco))){
+alert("Animal não encontrado no rebanho.");
+return;
+}
+}
+
+if(atual===PESAGENS&&Number(dados["Peso (kg)"])<=0){
+alert("Informe um peso maior que zero.");
+return;
+}
+
+if(editando>=0)lista[editando]=dados;
+else lista.push(dados);
+
+if(!gravar(atual,lista))return;
+editando=-1;
+montarFormulario();
 mostrar();
 atualizar();
 alert("Registro salvo!");
 };
+
+function botao(texto,classe,acao){
+const b=document.createElement("button");
+b.type="button";
+b.textContent=texto;
+b.className=classe;
+b.onclick=acao;
+return b;
+}
+
 function mostrar(){
 const area=el("registros");
 area.replaceChildren();
+
+if(atual==="💾 Backup"){
+area.appendChild(botao("Baixar backup dos registros","",backup));
+return;
+}
+
 if(atual==="📊 Relatórios"){
-Object.keys(modulos).forEach(nome=>{
-if(nome==="📊 Relatórios")return;
-const p=document.createElement("p");
-p.textContent=nome+": "+ler(nome).length+" registros";
-area.appendChild(p);
+Object.keys(modulos).filter(n=>modulos[n].length).forEach(n=>{
+area.appendChild(card(n,ler(n).length+" registros"));
 });
 return;
 }
+
 const lista=ler(atual);
-if(!lista.length)area.textContent="Nenhum registro cadastrado.";
-lista.forEach(reg=>{
+const busca=normal(el("pesquisa").value);
+
+lista.forEach((reg,i)=>{
+if(busca&&!normal(Object.values(reg).join(" ")).includes(busca))return;
 const div=document.createElement("div");
 div.className="registro";
+
 Object.entries(reg).forEach(([k,v])=>{
+if(!v)return;
 const p=document.createElement("p");
 p.textContent=k+": "+v;
 div.appendChild(p);
 });
-if(atual.endsWith("Rebanho")){
-  const excluir=document.createElement("button");
-  excluir.textContent="Excluir";
-  excluir.style.background="#B93636";
-  excluir.type="button";
-  excluir.onclick=()=>{
-    if(!confirm("Excluir este animal?"))return;
-    lista.splice(lista.indexOf(reg),1);
-    try{
-      localStorage.setItem("agro:"+atual,JSON.stringify(lista));
-    }catch(err){
-      alert("Não foi possível excluir.");
-      return;
-    }
-    mostrar();
-    atualizar();
-  };
-  div.appendChild(excluir);
+
+if(atual===REBANHO){
+const pesos=ler(PESAGENS)
+.filter(r=>normal(r.Brinco)===normal(reg.Brinco))
+.sort((a,b)=>String(a.Data).localeCompare(String(b.Data)));
+
+if(pesos.length){
+const ultimo=pesos[pesos.length-1];
+const p=document.createElement("p");
+p.textContent="Último peso: "+ultimo["Peso (kg)"]+" kg";
+div.appendChild(p);
+
+if(pesos.length>1){
+const primeiro=pesos[0];
+const dias=(Date.parse(ultimo.Data)-Date.parse(primeiro.Data))/86400000;
+if(dias>0){
+const ganho=(Number(ultimo["Peso (kg)"])-Number(primeiro["Peso (kg)"]))/dias;
+const g=document.createElement("p");
+g.textContent="Ganho médio diário: "+ganho.toFixed(3)+" kg/dia";
+div.appendChild(g);
 }
+}
+}
+}
+
+div.appendChild(botao("Editar","editar",()=>{
+editando=i;
+montarFormulario(reg);
+window.scrollTo(0,0);
+}));
+
+div.appendChild(botao("Excluir","excluir",()=>{
+if(atual===REBANHO){
+const vinculado=Object.keys(modulos).some(n=>n!==REBANHO&&ler(n).some(r=>r.Brinco&&normal(r.Brinco)===normal(reg.Brinco)));
+if(vinculado){
+alert("Este animal possui registros vinculados e não pode ser excluído.");
+return;
+}
+}
+if(!confirm("Excluir definitivamente este registro?"))return;
+lista.splice(i,1);
+if(!gravar(atual,lista))return;
+editando=-1;
+montarFormulario();
+mostrar();
+atualizar();
+}));
+
 area.appendChild(div);
 });
+
+if(!area.children.length){
+area.textContent="Nenhum registro encontrado.";
 }
+}
+
+function backup(){
+const dados={versao:2,data:new Date().toISOString(),registros:{}};
+Object.keys(modulos).forEach(n=>{
+dados.registros[n]=ler(n);
+});
+const blob=new Blob([JSON.stringify(dados,null,2)],{type:"application/json"});
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;
+a.download="agrogestao-backup.json";
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 function voltar(){
+editando=-1;
 el("modulo").hidden=true;
 el("inicio").hidden=false;
 atualizar();
 }
+
 atualizar();
 </script>
 </body>
-  </html>
+</html>
