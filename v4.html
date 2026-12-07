@@ -1,0 +1,124 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR" translate="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<title>AgroGestão Corte 4.0</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f5f0;color:#354A32}
+header{background:#354A32;color:#e4c45d;padding:30px 15px;text-align:center}
+header h1{margin:0;font-size:28px}
+main{max-width:650px;margin:auto;padding:20px}
+.card{background:white;padding:24px;border-radius:14px;margin-bottom:15px;border:1px solid #ddd}
+input,button{width:100%;padding:14px;margin:8px 0;border-radius:8px;font-size:16px}
+input{border:1px solid #ccc}
+button{background:#354A32;color:white;border:0;cursor:pointer}
+button:disabled{opacity:.6}
+.secondary{background:#e4c45d;color:#354A32}
+footer{text-align:center;padding:20px;color:#777;font-size:13px}
+#msg{white-space:pre-wrap;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+<h1>🐂 AgroGestão Corte</h1>
+<p>Sua fazenda sempre sob controle · 4.0</p>
+</header>
+<main>
+<p id="msg" role="status"></p>
+<section id="login" class="card">
+<h2>Acesso ao sistema</h2>
+<form id="form">
+<input id="email" type="email" placeholder="Seu e-mail" autocomplete="email" required>
+<input id="senha" type="password" placeholder="Sua senha" autocomplete="current-password" required>
+<button id="entrar">Entrar</button>
+</form>
+</section>
+<section id="painel" hidden>
+<div class="card">
+<h2>Bem-vindo ao AgroGestão</h2>
+<p>☁️ Sessão autenticada</p>
+<p id="usuario"></p>
+</div>
+<div class="card">
+<h2>Minhas propriedades</h2>
+<div id="propriedades"></div>
+<button id="atualizar" class="secondary">Atualizar propriedades</button>
+</div>
+<button id="sair">Sair da conta</button>
+</section>
+</main>
+<footer>AgroGestão Corte © 2026 · Versão de teste 4.0</footer>
+<script>
+const URL = 'https://bmmjpvtfabhhxtptmrjt.supabase.co';
+const KEY = 'sb_publishable_q4MLe-7Diu0wRNpn-kRMXg_oeuv1mjn';
+const el = id => document.getElementById(id);
+const msg = texto => el('msg').textContent = texto;
+async function iniciar(){
+if(!window.supabase){
+msg('Não foi possível carregar a conexão.');
+return;
+}
+const db = window.supabase.createClient(URL,KEY);
+async function carregar(){
+const lista=el('propriedades');
+lista.textContent='Carregando...';
+const {data,error}=await db.from('properties').select('id,name,location');
+lista.textContent='';
+if(error){
+lista.textContent='Erro: '+error.message;
+return;
+}
+if(!data.length){
+lista.textContent='Nenhuma propriedade disponível.';
+return;
+}
+for(const p of data){
+const item=document.createElement('p');
+item.textContent='🌱 '+p.name+(p.location?' — '+p.location:'');
+lista.appendChild(item);
+}
+}
+function mostrar(session){
+el('login').hidden=!!session;
+el('painel').hidden=!session;
+el('usuario').textContent=session?.user?.email||'';
+el('propriedades').textContent='';
+if(session) carregar();
+}
+el('form').onsubmit=async e=>{
+e.preventDefault();
+el('entrar').disabled=true;
+msg('Conectando...');
+try{
+const {data,error}=await db.auth.signInWithPassword({
+email:el('email').value.trim(),
+password:el('senha').value
+});
+if(error){msg('Falha no login: '+error.message);return;}
+el('senha').value='';
+msg('Login realizado com sucesso!');
+mostrar(data.session);
+}catch(e){msg('Erro de conexão.');}
+finally{el('entrar').disabled=false;}
+};
+el('atualizar').onclick=carregar;
+el('sair').onclick=async()=>{
+const {error}=await db.auth.signOut();
+if(error){msg(error.message);return;}
+mostrar(null);
+msg('Você saiu da conta.');
+};
+const {data,error}=await db.auth.getSession();
+if(error)msg(error.message);
+mostrar(data?.session);
+}
+iniciar().catch(e=>msg('Erro ao iniciar: '+e.message));
+</script>
+</body>
+</html>
