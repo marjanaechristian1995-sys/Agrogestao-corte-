@@ -97,8 +97,8 @@ window.scrollTo(0,0);
 el("formulario").onsubmit=e=>{
 e.preventDefault();
 const dados=Object.fromEntries(new FormData(e.target));
-const lista=ler(atual);
-  if(atual.endsWith("Rebanho") && lista.some(r => String(r["Brinco"]).trim() === String(dados["Brinco"]).trim())){
+const lista=ler(atual)
+  if(atual.endsWith("Rebanho") && lista.some(r => String(r["Brinco"] ?? "").trim() === String(dados["Brinco"] ?? "").trim())){
 alert("Brinco já cadastrado.");return;
 }
 lista.push(dados);
