@@ -134,7 +134,26 @@ const p=document.createElement("p");
 p.textContent=k+": "+v;
 div.appendChild(p);
 });
-area.appendChild(div);
+if(atual.endsWith("Rebanho")){
+  const excluir=document.createElement("button");
+  excluir.textContent="Excluir";
+  excluir.style.background="#B93636";
+  excluir.type="button";
+  excluir.onclick=()=>{
+    if(!confirm("Excluir este animal?"))return;
+    lista.splice(lista.indexOf(reg),1);
+    try{
+      localStorage.setItem("agro:"+atual,JSON.stringify(lista));
+    }catch(err){
+      alert("Não foi possível excluir.");
+      return;
+    }
+    mostrar();
+    atualizar();
+  };
+  div.appendChild(excluir);
+}
+area.appendChild(div);a
 });
 }
 function voltar(){
