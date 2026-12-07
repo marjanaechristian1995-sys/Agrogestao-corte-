@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+u2<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -98,7 +98,6 @@ el("formulario").onsubmit=e=>{
 e.preventDefault();
 const dados=Object.fromEntries(new FormData(e.target));
 const lista=ler(atual);
-if(atual==="🐂 Rebanho"&&lista.some(r=>r.Br in {})){}
 if(atual==="🐂 Rebanho"&&lista.some(r=>r["Brinco"]===dados["Brinco"])){
 alert("Brinco já cadastrado.");return;
 }
