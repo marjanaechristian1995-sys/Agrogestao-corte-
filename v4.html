@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google" content="notranslate">
-<title>AgroGestão Corte 4.0</title>
+<title>AgroGestão Corte 4.1</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
@@ -27,22 +27,33 @@ footer{text-align:center;padding:20px;color:#777;font-size:13px}
 <body>
 <header>
 <h1>🐂 AgroGestão Corte</h1>
-<p>Sua fazenda sempre sob controle · 4.0</p>
+<p>Sua fazenda sempre sob controle · 4.1</p>
 </header>
 <main>
 <p id="msg" role="status"></p>
-<section id="login" class="card">
+
+<section id="login" class="card" hidden>
 <h2>Acesso ao sistema</h2>
 <form id="form">
 <input id="email" type="email" placeholder="Seu e-mail" autocomplete="email" required>
 <input id="senha" type="password" placeholder="Sua senha" autocomplete="current-password" required>
 <button id="entrar">Entrar</button>
 </form>
+<button id="recuperar" class="secondary">Esqueci minha senha</button>
 </section>
+
+<section id="nova" class="card" hidden>
+<h2>Redefinir senha</h2>
+<form id="formNova">
+<input id="novaSenha" type="password" placeholder="Nova senha" minlength="8" autocomplete="new-password" required>
+<input id="confirmar" type="password" placeholder="Confirme a nova senha" minlength="8" autocomplete="new-password" required>
+<button id="salvar">Salvar nova senha</button>
+</form>
+</section>
+
 <section id="painel" hidden>
 <div class="card">
 <h2>Bem-vindo ao AgroGestão</h2>
-<p>☁️ Sessão autenticada</p>
 <p id="usuario"></p>
 </div>
 <div class="card">
@@ -50,47 +61,74 @@ footer{text-align:center;padding:20px;color:#777;font-size:13px}
 <div id="propriedades"></div>
 <button id="atualizar" class="secondary">Atualizar propriedades</button>
 </div>
+<button id="trocar" class="secondary">Alterar minha senha</button>
 <button id="sair">Sair da conta</button>
 </section>
 </main>
-<footer>AgroGestão Corte © 2026 · Versão de teste 4.0</footer>
+
+<footer>AgroGestão Corte © 2026 · Versão 4.1</footer>
+
 <script>
-const URL = 'https://bmmjpvtfabhhxtptmrjt.supabase.co';
-const KEY = 'sb_publishable_q4MLe-7Diu0wRNpn-kRMXg_oeuv1mjn';
-const el = id => document.getElementById(id);
-const msg = texto => el('msg').textContent = texto;
-async function iniciar(){
-if(!window.supabase){
-msg('Não foi possível carregar a conexão.');
-return;
+const URL_DB='https://bmmjpvtfabhhxtptmrjt.supabase.co';
+const KEY='sb_publishable_q4MLe-7Diu0wRNpn-kRMXg_oeuv1mjn';
+
+const el=id=>document.getElementById(id);
+const msg=texto=>el('msg').textContent=texto;
+const redirect=location.origin+location.pathname;
+const params=new URLSearchParams(location.hash.slice(1));
+let recovery=params.get('type')==='recovery';
+
+const db=window.supabase.createClient(URL_DB,KEY);
+
+function tela(nome){
+['login','nova','painel'].forEach(id=>{
+el(id).hidden=id!==nome;
+});
 }
-const db = window.supabase.createClient(URL,KEY);
+
 async function carregar(){
 const lista=el('propriedades');
 lista.textContent='Carregando...';
 const {data,error}=await db.from('properties').select('id,name,location');
 lista.textContent='';
 if(error){
-lista.textContent='Erro: '+error.message;
+lista.textContent=error.message;
 return;
 }
 if(!data.length){
 lista.textContent='Nenhuma propriedade disponível.';
 return;
 }
-for(const p of data){
+data.forEach(p=>{
 const item=document.createElement('p');
-item.textContent='🌱 '+p.name+(p.location?' — '+p.location:'');
+item.textContent=p.name+' — '+(p.location||'');
 lista.appendChild(item);
+});
 }
-}
+
 function mostrar(session){
-el('login').hidden=!!session;
-el('painel').hidden=!session;
-el('usuario').textContent=session?.user?.email||'';
-el('propriedades').textContent='';
-if(session) carregar();
+if(recovery&&session){
+tela('nova');
+return;
 }
+if(!session){
+tela('login');
+return;
+}
+tela('painel');
+el('usuario').textContent=session.user.email;
+carregar();
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+if(event==='PASSWORD_RECOVERY'){
+recovery=true;
+tela('nova');
+}else{
+setTimeout(()=>mostrar(session),0);
+}
+});
+
 el('form').onsubmit=async e=>{
 e.preventDefault();
 el('entrar').disabled=true;
@@ -100,25 +138,92 @@ const {data,error}=await db.auth.signInWithPassword({
 email:el('email').value.trim(),
 password:el('senha').value
 });
-if(error){msg('Falha no login: '+error.message);return;}
+if(error){
+msg('Falha no login: '+error.message);
+return;
+}
+recovery=false;
 el('senha').value='';
 msg('Login realizado com sucesso!');
 mostrar(data.session);
-}catch(e){msg('Erro de conexão.');}
-finally{el('entrar').disabled=false;}
+}finally{
+el('entrar').disabled=false;
+}
 };
+
+el('recuperar').onclick=async()=>{
+const email=el('email').value.trim();
+if(!email||!el('email').checkValidity()){
+msg('Informe seu e-mail corretamente.');
+return;
+}
+el('recuperar').disabled=true;
+try{
+const {error}=await db.auth.resetPasswordForEmail(email,{
+redirectTo:redirect
+});
+msg(error?error.message:'Confira seu e-mail para recuperar a senha.');
+}finally{
+el('recuperar').disabled=false;
+}
+};
+
+el('formNova').onsubmit=async e=>{
+e.preventDefault();
+const senha=el('novaSenha').value;
+if(senha!==el('confirmar').value){
+msg('As senhas não coincidem.');
+return;
+}
+el('salvar').disabled=true;
+try{
+const {error}=await db.auth.updateUser({
+password:senha
+});
+if(error){
+msg(error.message);
+return;
+}
+recovery=false;
+el('novaSenha').value='';
+el('confirmar').value='';
+const resultado=await db.auth.signOut();
+if(resultado.error){
+msg(resultado.error.message);
+return;
+}
+tela('login');
+msg('Senha alterada! Entre com sua nova senha.');
+}finally{
+el('salvar').disabled=false;
+}
+};
+
+el('trocar').onclick=()=>{
+recovery=true;
+tela('nova');
+msg('Cadastre sua nova senha.');
+};
+
 el('atualizar').onclick=carregar;
+
 el('sair').onclick=async()=>{
 const {error}=await db.auth.signOut();
-if(error){msg(error.message);return;}
-mostrar(null);
+if(error){
+msg(error.message);
+return;
+}
+recovery=false;
+tela('login');
 msg('Você saiu da conta.');
 };
+
+async function iniciar(){
 const {data,error}=await db.auth.getSession();
 if(error)msg(error.message);
-mostrar(data?.session);
+mostrar(data.session);
 }
-iniciar().catch(e=>msg('Erro ao iniciar: '+e.message));
+iniciar().catch(e=>msg(e.message));
 </script>
 </body>
 </html>
